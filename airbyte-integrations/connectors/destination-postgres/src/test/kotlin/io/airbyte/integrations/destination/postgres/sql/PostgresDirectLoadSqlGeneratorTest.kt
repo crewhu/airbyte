@@ -404,6 +404,24 @@ internal class PostgresDirectLoadSqlGeneratorTest {
     }
 
     @Test
+    fun testGetTableSchemaReadsColumnsInTableOrder() {
+        val tableName = TableName(namespace = "namespace", name = "name")
+
+        val sql = postgresDirectLoadSqlGenerator.getTableSchema(tableName)
+
+        val expected =
+            """
+            SELECT column_name, data_type, is_nullable
+            FROM information_schema.columns
+            WHERE table_schema = 'namespace'
+            AND table_name = 'name'
+            ORDER BY ordinal_position;
+        """
+
+        assertEqualsWithTrimIndent(expected, sql)
+    }
+
+    @Test
     fun testDropTable() {
         val tableName = TableName(namespace = "namespace", name = "name")
         val sql = postgresDirectLoadSqlGenerator.dropTable(tableName)
