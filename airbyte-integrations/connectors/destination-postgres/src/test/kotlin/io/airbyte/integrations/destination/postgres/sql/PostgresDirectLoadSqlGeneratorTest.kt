@@ -358,6 +358,24 @@ internal class PostgresDirectLoadSqlGeneratorTest {
         assertEqualsWithTrimIndent(expected, sql)
     }
 
+    @Test
+    fun testOverwriteTableAcrossSchemasMovesBeforeRenaming() {
+        val sourceTableName = TableName(namespace = "airbyte_tmp", name = "source")
+        val targetTableName = TableName(namespace = "namespace", name = "target")
+        val sql = postgresDirectLoadSqlGenerator.overwriteTable(sourceTableName, targetTableName)
+
+        val expected =
+            """
+            BEGIN TRANSACTION;
+            DROP TABLE IF EXISTS "namespace"."target";
+            ALTER TABLE "airbyte_tmp"."source" SET SCHEMA "namespace";
+            ALTER TABLE "namespace"."source" RENAME TO "target";
+            COMMIT;
+        """
+
+        assertEqualsWithTrimIndent(expected, sql)
+    }
+
     private fun assertEqualsWithTrimIndent(expected: String, actual: String) {
         assertEquals(expected.trimIndent(), actual.trimIndent())
     }
@@ -380,6 +398,24 @@ internal class PostgresDirectLoadSqlGeneratorTest {
             INSERT INTO "namespace"."target" ("_airbyte_raw_id","_airbyte_extracted_at","_airbyte_meta","_airbyte_generation_id","targetId")
             SELECT "_airbyte_raw_id","_airbyte_extracted_at","_airbyte_meta","_airbyte_generation_id","targetId"
             FROM "namespace"."source";
+        """
+
+        assertEqualsWithTrimIndent(expected, sql)
+    }
+
+    @Test
+    fun testGetTableSchemaReadsColumnsInTableOrder() {
+        val tableName = TableName(namespace = "namespace", name = "name")
+
+        val sql = postgresDirectLoadSqlGenerator.getTableSchema(tableName)
+
+        val expected =
+            """
+            SELECT column_name, data_type, is_nullable
+            FROM information_schema.columns
+            WHERE table_schema = 'namespace'
+            AND table_name = 'name'
+            ORDER BY ordinal_position;
         """
 
         assertEqualsWithTrimIndent(expected, sql)
